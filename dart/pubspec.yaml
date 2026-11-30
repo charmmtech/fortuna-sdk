@@ -1,0 +1,14 @@
+name: charmmtech_fortuna
+description: Verify fortuna-v1 provably fair draws. Recompute a draw from its receipt on device, with no server.
+version: 0.1.0
+repository: https://github.com/charmmtech/fortuna-sdk/tree/main/dart
+
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+
+dependencies:
+  crypto: ^3.0.3
+
+dev_dependencies:
+  lints: ^4.0.0
+  test: ^1.24.0

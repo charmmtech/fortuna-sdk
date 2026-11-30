@@ -1,0 +1,26 @@
+[package]
+name = "charmmtech-fortuna"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.70"
+description = "Verify fortuna-v1 provably fair draws."
+license = "MIT"
+repository = "https://github.com/charmmtech/fortuna-sdk"
+readme = "README.md"
+keywords = ["provably-fair", "random", "drand", "lottery", "verification"]
+categories = ["cryptography"]
+
+[lib]
+name = "charmmtech_fortuna"
+
+[dependencies]
+hmac = "0.12"
+sha2 = "0.10"
+serde = { version = "1", features = ["derive"], optional = true }
+
+[features]
+default = ["serde"]
+serde = ["dep:serde"]
+
+[dev-dependencies]
+serde_json = "1"
