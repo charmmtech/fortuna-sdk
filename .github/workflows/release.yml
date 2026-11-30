@@ -41,8 +41,8 @@ jobs:
     permissions:
       contents: write # GitHub release
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: "1.26.x"
       - name: Test (no workspace, as consumers build it)
@@ -53,14 +53,32 @@ jobs:
           go vet ./...
           go test ./...
       - name: Ask the Go module proxy to fetch this version
+        # The proxy can briefly remember a lookup made before the tag existed (for example a
+        # `go install` run too early), so keep asking for a few minutes.
+        env:
+          GOWORK: "off"
+          GOFLAGS: "-mod=mod"
+          GOPROXY: https://proxy.golang.org
         run: |
           version="${GITHUB_REF_NAME#go/}"
-          GOWORK=off GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod \
-            go list -m "github.com/charmmtech/fortuna-sdk/go@${version}"
+          for attempt in $(seq 1 20); do
+            if go list -m "github.com/charmmtech/fortuna-sdk/go@${version}"; then
+              exit 0
+            fi
+            echo "Attempt ${attempt}: the proxy does not have ${version} yet; retrying in 30s"
+            sleep 30
+          done
+          echo "::error::proxy.golang.org still does not serve ${version} after 10 minutes"
+          exit 1
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --title "Go library ${GITHUB_REF_NAME#go/}" --generate-notes
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists"
+          else
+            gh release create "$GITHUB_REF_NAME" --title "Go library ${GITHUB_REF_NAME#go/}" --generate-notes
+          fi
 
   cli:
     name: CLI binaries
@@ -69,8 +87,8 @@ jobs:
     permissions:
       contents: write # GitHub release
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: "1.26.x"
       - name: Test against the published Go library (no workspace)
@@ -78,6 +96,8 @@ jobs:
         env:
           GOWORK: "off"
         run: |
+          # cli/go.sum must already pin the published library; see RELEASING.md.
+          go mod verify
           go vet ./...
           go test ./...
       - name: Build
@@ -105,7 +125,13 @@ jobs:
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --title "fortuna CLI ${GITHUB_REF_NAME#cli/}" --generate-notes
+        run: |
+          # Re-running the job replaces the binaries instead of failing on an existing release.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --title "fortuna CLI ${GITHUB_REF_NAME#cli/}" --generate-notes
+          fi
 
   typescript:
     name: npm
@@ -119,8 +145,8 @@ jobs:
       run:
         working-directory: typescript
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"
           registry-url: "https://registry.npmjs.org"
@@ -140,8 +166,8 @@ jobs:
       contents: read
       id-token: write # PyPI trusted publishing
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.13"
       - name: Tag matches pyproject.toml
@@ -157,7 +183,7 @@ jobs:
         run: |
           python -m pip install --upgrade build
           python -m build
-      - uses: pypa/gh-action-pypi-publish@release/v1
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: python/dist
 
@@ -173,14 +199,16 @@ jobs:
       run:
         working-directory: rust
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: stable # pinned by SHA, so the toolchain must be named
       - name: Tag matches Cargo.toml
         run: |
           version=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["packages"][0]["version"])')
           test "${GITHUB_REF_NAME#rust-v}" = "$version"
       - run: cargo test
-      - uses: rust-lang/crates-io-auth-action@v1
+      - uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
         id: auth
       - run: cargo publish
         env:
@@ -194,8 +222,8 @@ jobs:
       run:
         working-directory: dart
     steps:
-      - uses: actions/checkout@v4
-      - uses: dart-lang/setup-dart@v1
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
         with:
           sdk: stable
       - name: Tag matches pubspec.yaml
@@ -210,7 +238,7 @@ jobs:
     needs: dart-check
     permissions:
       id-token: write # pub.dev automated publishing
-    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@2286a0c042b44434fe26d292bbce8d34f7ec662b # v1.8.2
     with:
       working-directory: dart
       environment: release
