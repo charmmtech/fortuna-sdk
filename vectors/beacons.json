@@ -1,0 +1,36 @@
+{
+  "network": "drand-quicknet",
+  "source": "https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/{round}",
+  "beacons": [
+    {
+      "closed_at": "2026-11-30T10:00:00Z",
+      "round": 34409813,
+      "randomness": "e628d93c87d7672449282e37b54dcd9e438f0de24102e7e8b1cdec3c283e5f72",
+      "signature": "b51aa5634a11d527d8d5a722e0611e56a42bf7fc0f0320df117d07ca65779755877a68927327e6232cc3f6bfe522a34b"
+    },
+    {
+      "closed_at": "2026-11-30T10:00:01Z",
+      "round": 34409813,
+      "randomness": "e628d93c87d7672449282e37b54dcd9e438f0de24102e7e8b1cdec3c283e5f72",
+      "signature": "b51aa5634a11d527d8d5a722e0611e56a42bf7fc0f0320df117d07ca65779755877a68927327e6232cc3f6bfe522a34b"
+    },
+    {
+      "closed_at": "2026-11-30T10:15:42Z",
+      "round": 34410127,
+      "randomness": "260e3516ac1d4c6a70edaf9c935933fc4ed6966592423d115a3f051f31c1392e",
+      "signature": "a60f7fb0c1f918382442adffbe9ebe4a415a15209248b40314b5833fc24ce64f234d6c04ff85e5e9d4c14c053a0d02a7"
+    },
+    {
+      "closed_at": "2026-11-30T11:00:59Z",
+      "round": 34411032,
+      "randomness": "e516a7c0b47807215696e743204a50b22f80a4f18723292e5cd212f9cfdba08e",
+      "signature": "b8f437eaf817d52cca064fd97a20a0fa7a7d77e984a97ddc3f2e181bef621f8f847fd68c7aa21a8903f81bf7ecac1836"
+    },
+    {
+      "closed_at": "2026-11-30T01:49:24Z",
+      "round": 34400001,
+      "randomness": "cb7ff7f51157ce36504e1f14a5327c48b1e979254acaa1cb002bee6fadcc6be5",
+      "signature": "97842aa7dcdae29e6bd465cad0137518440eb65e161db7dccf8b013aa01d7a35f12e73d1b2533ef5c359077d265e88b1"
+    }
+  ]
+}

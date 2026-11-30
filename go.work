@@ -1,0 +1,9 @@
+go 1.26.8
+
+use (
+	./go
+	./cli
+)
+
+// The CLI requires a published core version; locally, use the core module in ./go.
+replace github.com/charmmtech/fortuna-sdk/go v0.1.0 => ./go

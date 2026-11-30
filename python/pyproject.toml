@@ -1,0 +1,22 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "charmmtech-fortuna"
+version = "0.1.0"
+description = "Verify fortuna-v1 provably fair draws."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+dependencies = []
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: Security :: Cryptography",
+]
+
+[project.urls]
+Source = "https://github.com/charmmtech/fortuna-sdk"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/charmmtech_fortuna"]

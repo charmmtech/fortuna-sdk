@@ -1,0 +1,28 @@
+.DS_Store
+.idea/
+.vscode/
+
+# TypeScript
+typescript/node_modules/
+typescript/dist/
+typescript/dist-test/
+
+# Python
+__pycache__/
+*.egg-info/
+python/dist/
+python/build/
+.venv/
+
+# Rust
+rust/target/
+rust/Cargo.lock
+
+# Dart
+dart/.dart_tool/
+dart/pubspec.lock
+dart/build/
+
+# Go
+cli/fortuna/fortuna
+/fortuna
