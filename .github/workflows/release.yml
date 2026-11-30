@@ -1,0 +1,217 @@
+name: Release
+
+# Each package is released by pushing its own tag. The version in the tag must match the
+# version in the package's manifest; the job stops otherwise.
+#
+#   go/v0.1.0          Go library      -> Go module proxy (go get)
+#   cli/v0.1.0         CLI             -> GitHub release with binaries (and go install)
+#   typescript-v0.1.0  @charmmtech/fortuna     -> npm
+#   python-v0.1.0      charmmtech-fortuna      -> PyPI
+#   rust-v0.1.0        charmmtech-fortuna      -> crates.io
+#   dart-v0.1.0        charmmtech_fortuna      -> pub.dev
+#
+# Go tags must be "<dir>/vX.Y.Z": that is how Go finds a module in a subdirectory. The other
+# registries use "<lang>-vX.Y.Z" because pub.dev's tag pattern has to look like that.
+#
+# npm, PyPI, crates.io and pub.dev use trusted publishing (GitHub OIDC): no registry tokens
+# are stored in this repository. See RELEASING.md for the one-time setup on each registry.
+
+on:
+  push:
+    tags:
+      - "go/v*"
+      - "cli/v*"
+      - "typescript-v*"
+      - "python-v*"
+      - "rust-v*"
+      - "dart-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  go:
+    name: Go library
+    if: startsWith(github.ref_name, 'go/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # GitHub release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+      - name: Test (no workspace, as consumers build it)
+        working-directory: go
+        env:
+          GOWORK: "off"
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Ask the Go module proxy to fetch this version
+        run: |
+          version="${GITHUB_REF_NAME#go/}"
+          GOWORK=off GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod \
+            go list -m "github.com/charmmtech/fortuna-sdk/go@${version}"
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --title "Go library ${GITHUB_REF_NAME#go/}" --generate-notes
+
+  cli:
+    name: CLI binaries
+    if: startsWith(github.ref_name, 'cli/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # GitHub release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+      - name: Test against the published Go library (no workspace)
+        working-directory: cli
+        env:
+          GOWORK: "off"
+        run: |
+          go vet ./...
+          go test ./...
+      - name: Build
+        working-directory: cli
+        env:
+          GOWORK: "off"
+          CGO_ENABLED: "0"
+        run: |
+          version="${GITHUB_REF_NAME#cli/}"
+          mkdir -p ../dist
+          for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os="${target%/*}"; arch="${target#*/}"
+            name="fortuna_${version}_${os}_${arch}"
+            ext=""; [ "$os" = windows ] && ext=".exe"
+            mkdir -p "build/$name"
+            GOOS=$os GOARCH=$arch go build -trimpath -ldflags "-s -w" -o "build/$name/fortuna$ext" ./fortuna
+            cp README.md LICENSE "build/$name/"
+            if [ "$os" = windows ]; then
+              (cd build && zip -qr "../../dist/$name.zip" "$name")
+            else
+              tar -C build -czf "../dist/$name.tar.gz" "$name"
+            fi
+          done
+          (cd ../dist && sha256sum * > checksums.txt)
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "fortuna CLI ${GITHUB_REF_NAME#cli/}" --generate-notes
+
+  typescript:
+    name: npm
+    if: startsWith(github.ref_name, 'typescript-v')
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (and provenance)
+    defaults:
+      run:
+        working-directory: typescript
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+      - name: Tag matches package.json
+        run: test "${GITHUB_REF_NAME#typescript-v}" = "$(node -p 'require("./package.json").version')"
+      - run: npm install -g npm@latest # trusted publishing needs npm >= 11.5.1
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
+      - run: npm publish --access public
+
+  python:
+    name: PyPI
+    if: startsWith(github.ref_name, 'python-v')
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # PyPI trusted publishing
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Tag matches pyproject.toml
+        working-directory: python
+        run: |
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+          test "${GITHUB_REF_NAME#python-v}" = "$version"
+      - name: Test
+        working-directory: python
+        run: PYTHONPATH=src python -m unittest discover -s tests
+      - name: Build
+        working-directory: python
+        run: |
+          python -m pip install --upgrade build
+          python -m build
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: python/dist
+
+  rust:
+    name: crates.io
+    if: startsWith(github.ref_name, 'rust-v')
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+      id-token: write # crates.io trusted publishing
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Tag matches Cargo.toml
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["packages"][0]["version"])')
+          test "${GITHUB_REF_NAME#rust-v}" = "$version"
+      - run: cargo test
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - run: cargo publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+
+  dart-check:
+    name: pub.dev checks
+    if: startsWith(github.ref_name, 'dart-v')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dart
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: Tag matches pubspec.yaml
+        run: test "${GITHUB_REF_NAME#dart-v}" = "$(grep -E '^version:' pubspec.yaml | awk '{print $2}')"
+      - run: dart pub get
+      - run: dart analyze
+      - run: dart test
+      - run: dart pub publish --dry-run
+
+  dart:
+    name: pub.dev
+    needs: dart-check
+    permissions:
+      id-token: write # pub.dev automated publishing
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      working-directory: dart
+      environment: release
+      use-flutter: false
