@@ -1,3 +1,5 @@
+github.com/charmmtech/fortuna-sdk/go v0.1.0 h1:U3YV377f9ia0IpryvlJgtnpR9qqTetZ92OF0mvUafB0=
+github.com/charmmtech/fortuna-sdk/go v0.1.0/go.mod h1:9UI4dHhPPKOs5yPipNeHSvmdOB5ORO505kjtlSSNJH0=
 github.com/drand/kyber v1.3.3 h1:iUIg5JWlAr8Qdqkl36J+PbHK0BMdQlLm+P/wV34EDX8=
 github.com/drand/kyber v1.3.3/go.mod h1:ptX3XpLo5LH4tX2y297cXSwFOIuZii5O7MkDgG0I7mA=
 github.com/drand/kyber-bls12381 v0.3.5 h1:k6il25UDe3jhC0vEbrAV5y6SIZNLmleMmcnPFSPBIQ4=
